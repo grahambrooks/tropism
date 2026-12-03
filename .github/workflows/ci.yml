@@ -23,7 +23,7 @@ env:
 jobs:
   check:
     name: fmt, clippy, test
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
       # Installs the toolchain (and rustfmt/clippy) pinned in rust-toolchain.toml.
@@ -51,7 +51,7 @@ jobs:
 
   features:
     name: build without default features
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install
@@ -61,7 +61,7 @@ jobs:
 
   msrv:
     name: msrv — rust-version is the toolchain we build with
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
       # `rust-version` tracks latest stable, and this job is what keeps that claim
@@ -94,7 +94,7 @@ jobs:
 
   audit:
     name: cargo audit
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
       - uses: taiki-e/install-action@v2
@@ -105,7 +105,7 @@ jobs:
 
   dogfood:
     name: tropism analyzes tropism
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install
