@@ -170,6 +170,17 @@ allowed_in = ["providers"]
 The general lesson is not about Rust: **verify by probing rather than by reading**, because the
 name a rule must match is a fact about tropism's output, not about the manifest.
 
+Swift is the one language whose standard library a package rule can name: a platform framework is
+the module as imported, so keeping UI frameworks out of a core target is a scoped allowance like
+any other. In every other language a standard-library import is invisible to rules.
+
+```toml
+[[package_rules]]
+id = "ui-frameworks-in-the-app"
+packages = ["AppKit", "SwiftUI", "Cocoa"]
+allowed_in = ["app"]
+```
+
 When a rule does not fire and you cannot see why, ask directly instead of guessing:
 
 ```sh

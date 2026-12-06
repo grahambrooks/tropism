@@ -1682,6 +1682,18 @@ fn analyze_project_steps(
                         level: EdgeLevel::Imported,
                     }),
                 },
+                // A platform module a rule can name (Swift's `AppKit`): a use for
+                // `deny` and `allowed_in`, and nothing else.
+                ImportTarget::Stdlib => {
+                    if let Some(package) = provider.stdlib_package(&import) {
+                        rule_input.uses.push(PackageUse {
+                            package,
+                            at: file.clone(),
+                            line: Some(import.line),
+                            level: EdgeLevel::Imported,
+                        });
+                    }
+                }
                 _ => {}
             }
 

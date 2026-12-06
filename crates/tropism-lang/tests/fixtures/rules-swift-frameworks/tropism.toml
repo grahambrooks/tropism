@@ -1,0 +1,14 @@
+# A Swift package rule naming platform frameworks: the core target imports no
+# AppKit or SwiftUI, the app may. `Core.swift` breaks it; `App.swift` doesn't.
+schema_version = 1
+
+[modules]
+core = "Sources/Core/**"
+app = "Sources/App/**"
+
+[[package_rules]]
+id = "ui-frameworks-in-the-app"
+packages = ["AppKit", "SwiftUI"]
+allowed_in = ["app"]
+severity = "error"
+reason = "the core target stays free of AppKit and SwiftUI"

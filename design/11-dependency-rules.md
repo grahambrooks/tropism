@@ -288,6 +288,16 @@ Two behaviours settled by building it:
   never have caught the renamed-module case the check exists for.
 - **`allowed_in` applies to imports, not declarations.** A manifest entry has no module location, so
   scoping it produced "used in an unassigned path" — a statement about nothing.
+- **A Swift platform framework is a package a rule can name.** `import AppKit` resolves to the
+  standard library (it needs no declaration), which every other check ignores; but "the core
+  target imports no AppKit or SwiftUI" is one of the commonest Swift architecture rules, and it is
+  a scoped allowance in every other respect. So a provider may name a standard-library import for
+  the rules (`stdlib_package`), and Swift does, with the module as written:
+  `packages = ["AppKit", "SwiftUI"]`, `allowed_in = ["app"]`. The use feeds `deny` and
+  `allowed_in` only: it is never declared, so closed-world rules and the hygiene checks never see
+  it. Other languages opt out, because their standard-library imports are paths or dotted names
+  (`os/exec`, `java.util.List`) that an exact package name would match inconsistently; deciding
+  how a rule names those is open.
 
 ## Semantics that must be pinned down
 

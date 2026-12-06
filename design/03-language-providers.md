@@ -33,6 +33,10 @@ trait LanguageProvider {
     /// Modules that need no declaration: "std", "os", "fmt", "java.util".
     fn is_stdlib(&self, module: &str) -> bool;
 
+    /// The name a package rule may use for a standard-library import. Default `None`;
+    /// Swift returns the module (`AppKit`). See 11-dependency-rules.md.
+    fn stdlib_package(&self, import: &Import) -> Option<String> { None }
+
     /// Ecosystem-correct version ordering and requirement matching.
     fn version_ops(&self) -> &dyn VersionOps;
 }
@@ -40,7 +44,8 @@ trait LanguageProvider {
 enum ImportTarget {
     Internal(ModuleId),           // a module in this project -> module graph edge
     External(PackageName),        // a third-party package   -> checked against declared deps
-    Stdlib,                       // ignored by every check
+    Stdlib,                       // ignored by every check but package rules, where the
+                                  // provider names it (`stdlib_package`)
     Unresolved { reason: String },// counted and reported, never silently dropped
 }
 ```

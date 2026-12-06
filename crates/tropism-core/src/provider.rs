@@ -337,5 +337,18 @@ pub trait LanguageProvider: Send + Sync {
     /// Modules needing no declaration.
     fn is_stdlib(&self, module: &str) -> bool;
 
+    /// The name a package rule may use for a standard-library import, or `None`
+    /// when this language's standard library is invisible to rules.
+    ///
+    /// Opt-in, because only some languages spell a standard-library import as a
+    /// name a rule could match exactly. Swift does: `import AppKit` names a
+    /// platform framework, and "the core target imports no AppKit" is a real
+    /// architecture rule. A use made this way feeds `deny` and `allowed_in` only:
+    /// it is never declared, so closed-world rules and the hygiene checks never
+    /// see it.
+    fn stdlib_package(&self, _import: &Import) -> Option<String> {
+        None
+    }
+
     fn version_ops(&self) -> &dyn VersionOps;
 }

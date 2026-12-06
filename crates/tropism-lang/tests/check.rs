@@ -347,3 +347,53 @@ fn layers_is_enforced_in_both_scopes() {
         .count();
     assert_eq!(found, 1, "analyze must agree with check");
 }
+
+/// A Swift package rule can name a platform framework, in both scopes: the core
+/// target's `import struct AppKit.NSColor` is reported, the app's `import AppKit`
+/// is not, and neither becomes a hygiene finding (frameworks are never declared).
+#[test]
+fn a_swift_package_rule_names_platform_frameworks_in_both_scopes() {
+    let providers = tropism_lang::registry();
+    let root = fixture("rules-swift-frameworks");
+    let options = Options::default();
+
+    for (scope, expected) in [
+        (CheckScope::Repository, 1),
+        (
+            CheckScope::Files(vec![Utf8PathBuf::from("Sources/Core/Core.swift")]),
+            1,
+        ),
+        (
+            CheckScope::Files(vec![Utf8PathBuf::from("Sources/App/App.swift")]),
+            0,
+        ),
+    ] {
+        let outcome = pipeline::check(&root, &providers, &options, &scope).expect("check failed");
+        let found: Vec<String> = outcome
+            .report
+            .findings()
+            .filter(|finding| finding.check == CheckId::PackageRule)
+            .map(|finding| finding.message.clone())
+            .collect();
+        assert_eq!(found.len(), expected, "{scope:?}: {found:?}");
+        assert!(
+            found
+                .iter()
+                .all(|m| m.contains("`AppKit`") && m.contains("`core`")),
+            "{found:?}"
+        );
+    }
+
+    let report = pipeline::analyze(&root, &providers, &options).expect("analysis failed");
+    let rules = report
+        .findings()
+        .filter(|finding| finding.check == CheckId::PackageRule)
+        .count();
+    assert_eq!(rules, 1, "analyze must agree with check");
+    let hygiene: Vec<String> = report
+        .findings()
+        .filter(|f| matches!(f.check, CheckId::MissingDep | CheckId::UnusedDep))
+        .map(|f| f.message.clone())
+        .collect();
+    assert!(hygiene.is_empty(), "{hygiene:?}");
+}

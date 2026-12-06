@@ -35,47 +35,89 @@ pub struct SwiftProvider;
 /// file that tropism walks, and it imports it.
 const SYSTEM_MODULES: &[&str] = &[
     "Accelerate",
+    "AppIntents",
     "AppKit",
+    "ApplicationServices",
+    "AudioToolbox",
+    "AuthenticationServices",
     "AVFoundation",
+    "AVKit",
+    "Carbon",
     "CloudKit",
+    "Cocoa",
     "Combine",
     "Contacts",
+    "CoreAudio",
+    "CoreBluetooth",
     "CoreData",
     "CoreFoundation",
     "CoreGraphics",
     "CoreImage",
     "CoreLocation",
+    "CoreMedia",
     "CoreML",
+    "CoreMotion",
+    "CoreServices",
+    "CoreSpotlight",
+    "CoreText",
+    "CoreVideo",
     "CryptoKit",
     "Darwin",
     "Dispatch",
+    "Distributed",
     "EventKit",
     "Foundation",
+    "FoundationEssentials",
+    "FoundationModels",
+    "FoundationNetworking",
     "GameKit",
+    "GameplayKit",
     "Glibc",
     "HealthKit",
+    "ImageIO",
+    "IOKit",
+    "LocalAuthentication",
+    "MachO",
     "MapKit",
     "Metal",
     "MetalKit",
+    "Musl",
+    "NaturalLanguage",
     "Network",
-    "Observation",
     "ObjectiveC",
+    "Observation",
     "os",
+    "OSLog",
     "PackageDescription",
+    "PDFKit",
     "Photos",
+    "Quartz",
+    "QuartzCore",
+    "QuickLook",
+    "QuickLookUI",
     "RegexBuilder",
     "SceneKit",
+    "ScreenCaptureKit",
     "Security",
+    "ServiceManagement",
+    "Speech",
     "SpriteKit",
     "StoreKit",
     "Swift",
+    "SwiftData",
     "SwiftUI",
     "Synchronization",
     "System",
+    "SystemConfiguration",
+    "UIKit",
+    "UniformTypeIdentifiers",
+    "UserNotifications",
+    "Vision",
+    "WebKit",
+    "WidgetKit",
+    "WinSDK",
     // Bundled with the toolchain since Swift 6; neither needs a package.
     "Testing",
-    "UIKit",
-    "WebKit",
     "XCTest",
 ];
 
@@ -202,6 +244,13 @@ impl LanguageProvider for SwiftProvider {
 
     fn is_stdlib(&self, module: &str) -> bool {
         SYSTEM_MODULES.contains(&module)
+    }
+
+    /// A Swift import names one module, and `raw` is already that name (the
+    /// first identifier: `import struct AppKit.NSColor` is `AppKit`), so a
+    /// package rule can name a platform framework: `packages = ["AppKit"]`.
+    fn stdlib_package(&self, import: &Import) -> Option<String> {
+        Some(import.raw.clone())
     }
 
     fn version_ops(&self) -> &dyn VersionOps {
@@ -899,6 +948,38 @@ let package = Package(
             ImportTarget::Stdlib,
             "Package.swift is itself a source file tropism walks"
         );
+    }
+
+    /// Each was a false missing-dep finding before it was listed: atrium's
+    /// `import CoreServices` (FSEvents) was the first.
+    #[test]
+    fn resolves_platform_frameworks_beyond_foundation() {
+        for module in [
+            "CoreServices",
+            "Cocoa",
+            "OSLog",
+            "UniformTypeIdentifiers",
+            "QuartzCore",
+        ] {
+            assert_eq!(resolve(module, &[], &[]), ImportTarget::Stdlib, "{module}");
+        }
+    }
+
+    #[test]
+    fn a_framework_import_is_a_name_package_rules_can_use() {
+        for (source, expected) in [
+            ("import AppKit\n", "AppKit"),
+            ("import struct AppKit.NSColor\n", "AppKit"),
+            ("@preconcurrency import SwiftUI\n", "SwiftUI"),
+        ] {
+            let imports = extract_swift_imports(Utf8Path::new("A.swift"), source).unwrap();
+            assert_eq!(imports.len(), 1, "{source}");
+            assert_eq!(
+                SwiftProvider.stdlib_package(&imports[0]).as_deref(),
+                Some(expected),
+                "{source}"
+            );
+        }
     }
 
     #[test]
