@@ -1,0 +1,39 @@
+crates/tropism-core/src/pipeline.rs
+  s_10b5ee4e6781bb::t_3e16569019ee31 1685-1696
+crates/tropism-core/src/provider.rs
+  s_10b5ee4e6781bb::t_b4aadda616a070 340-352
+crates/tropism-lang/src/swift.rs
+  s_10b5ee4e6781bb::t_5b6e7dd936882c 38,40-42,44-45,47,50-51,57,59-63,67,70-72,74,77-80,84-85,88,90,92,94-97,100,102-103,107,111,113-115,117-120,249-255,953-984
+crates/tropism-lang/tests/check.rs
+  s_10b5ee4e6781bb::t_bce3b1f40c7908 350-399
+crates/tropism-lang/tests/fixtures/rules-swift-frameworks/Package.swift
+  s_10b5ee4e6781bb::t_b22f94baff6b02 1-10
+crates/tropism-lang/tests/fixtures/rules-swift-frameworks/Sources/App/App.swift
+  s_10b5ee4e6781bb::t_fd1974485dc595 1-5
+crates/tropism-lang/tests/fixtures/rules-swift-frameworks/Sources/Core/Core.swift
+  s_10b5ee4e6781bb::t_4c9430aedd7153 1-5
+crates/tropism-lang/tests/fixtures/rules-swift-frameworks/tropism.toml
+  s_10b5ee4e6781bb::t_51b1be68f182eb 1-14
+design/03-language-providers.md
+  s_10b5ee4e6781bb::t_aa5d9c71c23d38 36-39,47-48
+design/11-dependency-rules.md
+  s_10b5ee4e6781bb::t_f7cc05d082ebef 291-300
+skills/authoring-architecture-rules/SKILL.md
+  s_10b5ee4e6781bb::t_d99ad983047968 173-183
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "58bbf81c65c3564e38ec826e44a6edb9c55690dd",
+  "prompts": {},
+  "sessions": {
+    "s_10b5ee4e6781bb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6bb08f10-ead7-4ce9-809e-2e6bfa2daec8",
+        "model": "unknown"
+      },
+      "human_author": "Graham Brooks <graham@grahambrooks.com>"
+    }
+  }
+}
