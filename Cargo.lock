@@ -2400,7 +2400,7 @@ dependencies = [
 
 [[package]]
 name = "tropism"
-version = "2026.12.3"
+version = "2026.12.6"
 dependencies = [
  "annotate-snippets",
  "anstream",
@@ -2420,7 +2420,7 @@ dependencies = [
 
 [[package]]
 name = "tropism-core"
-version = "2026.12.3"
+version = "2026.12.6"
 dependencies = [
  "anyhow",
  "blake3",
@@ -2437,7 +2437,7 @@ dependencies = [
 
 [[package]]
 name = "tropism-lang"
-version = "2026.12.3"
+version = "2026.12.6"
 dependencies = [
  "anyhow",
  "camino",
@@ -2460,7 +2460,7 @@ dependencies = [
 
 [[package]]
 name = "tropism-mcp"
-version = "2026.12.3"
+version = "2026.12.6"
 dependencies = [
  "anyhow",
  "camino",
@@ -2474,7 +2474,7 @@ dependencies = [
 
 [[package]]
 name = "tropism-portfolio"
-version = "2026.12.3"
+version = "2026.12.6"
 dependencies = [
  "anyhow",
  "blake3",
