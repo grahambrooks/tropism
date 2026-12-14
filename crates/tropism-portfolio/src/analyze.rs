@@ -48,7 +48,7 @@ const MAX_EVIDENCE: usize = 5;
 
 pub const LIMITATIONS: &[&str] = &[
     "duplicate-copy describes the lockfile, not the build: a lockfile records neither features nor target platforms, so two copies in it do not prove both are compiled (known limitation S8).",
-    "Binary links come from text matching in Makefiles, hooks, workflows, scripts and tool manifests, not from import resolution. They are medium confidence, and count toward a rule only when the rule names kind \"binary\".",
+    "Binary links come from text matching in Makefiles, hooks, workflows, scripts, tool manifests, agent tool configurations (`.mcp.json`, Claude Code plugins) and Homebrew formulae, not from import resolution. They are medium confidence, and count toward a rule only when the rule names kind \"binary\".",
     "A repository that is not checked out under a root contributes nothing. Libraries it would publish are listed as unavailable, never as having no users, and its own links are unknown.",
     "npm resolution is read from package-lock.json only; yarn.lock and pnpm-lock.yaml are not read for portfolio links, so npm edges there carry no resolved version.",
 ];

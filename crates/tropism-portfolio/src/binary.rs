@@ -18,7 +18,12 @@
 //! - an `install` line naming the owner's repository URL (`cargo install --git …`);
 //! - `brew "owner/tap/formula"` and `brew install owner/tap/formula`;
 //! - a command whose first word is a binary the owner builds, in a Makefile
-//!   recipe, a workflow, a script or a Dockerfile `RUN`.
+//!   recipe, a workflow, a script or a Dockerfile `RUN`;
+//! - an agent's tool configuration (`.mcp.json`, a Claude Code plugin's
+//!   `plugin.json` or `hooks.json`): each `command` is a command line, and an
+//!   `owner/repo@ref` among its `args` (`bx grahambrooks/forge@v2026.11.3`) is a
+//!   pinned repository;
+//! - a Homebrew formula (`Formula/*.rb`) downloading the owner's release.
 //!
 //! A URL that is merely mentioned — a README link, a comment — is not a link.
 
@@ -67,6 +72,11 @@ pub enum FileRole {
     PreCommit,
     /// A root-level TOML or JSON file that may pin tools by `repo` and `ref`.
     Structured,
+    /// An agent's tool configuration: `.mcp.json`, or a Claude Code plugin's
+    /// `plugin.json` or `hooks.json`. JSON whose `command` strings are run.
+    AgentConfig,
+    /// A Homebrew formula: patterns only, since none of its lines is a command.
+    Formula,
 }
 
 pub struct Patterns {
@@ -120,9 +130,13 @@ pub fn scan(
     match role {
         FileRole::Structured => structured(file, text, &mut refs),
         FileRole::PreCommit => pre_commit(file, text, &mut refs),
-        FileRole::Commands | FileRole::Dockerfile | FileRole::Brewfile => {}
+        FileRole::AgentConfig => agent_config(file, text, patterns, &mut refs, &mut commands),
+        FileRole::Commands | FileRole::Dockerfile | FileRole::Brewfile | FileRole::Formula => {}
     }
-    if matches!(role, FileRole::Structured | FileRole::PreCommit) {
+    if matches!(
+        role,
+        FileRole::Structured | FileRole::PreCommit | FileRole::AgentConfig
+    ) {
         return (refs, commands);
     }
     let make = file.file_name().is_some_and(|n| {
@@ -298,6 +312,68 @@ fn walk(value: &serde_json::Value, found: &mut Vec<(String, Option<Pin>)>) {
     }
 }
 
+/// `.mcp.json`, `plugin.json`, `hooks.json`: every object with a `command`
+/// string, wherever it nests (`mcpServers.<name>`, `hooks.<event>[].hooks[]`).
+/// The command and its `args` make one command line; an `owner/repo@ref` in
+/// either is a pinned repository, as a launcher such as `bx` takes it.
+fn agent_config(
+    file: &Utf8PathBuf,
+    text: &str,
+    patterns: &Patterns,
+    refs: &mut Vec<BinaryRef>,
+    commands: &mut Vec<CommandLine>,
+) {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
+        return;
+    };
+    let mut found = Vec::new();
+    commands_in(&value, &mut found);
+    for (command, args) in found {
+        let line = line_of(text, &command).unwrap_or(1);
+        for word in std::iter::once(&command).chain(&args) {
+            for caps in patterns.at_ref.captures_iter(word) {
+                refs.push(BinaryRef {
+                    file: file.clone(),
+                    line: Some(line),
+                    target: Target::Repo(caps[1].to_owned()),
+                    pin: Some(classify(&caps[2])),
+                    how: "owner/repo@ref in an agent's tool configuration",
+                });
+            }
+        }
+        commands.push(CommandLine {
+            file: file.clone(),
+            line,
+            text: command,
+        });
+    }
+}
+
+fn commands_in(value: &serde_json::Value, found: &mut Vec<(String, Vec<String>)>) {
+    match value {
+        serde_json::Value::Object(map) => {
+            if let Some(command) = map.get("command").and_then(serde_json::Value::as_str) {
+                let args = map
+                    .get("args")
+                    .and_then(serde_json::Value::as_array)
+                    .map(|args| {
+                        args.iter()
+                            .filter_map(serde_json::Value::as_str)
+                            .map(str::to_owned)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                found.push((command.to_owned(), args));
+            }
+            for child in map.values() {
+                commands_in(child, found);
+            }
+        }
+        serde_json::Value::Array(items) => items.iter().for_each(|item| commands_in(item, found)),
+        _ => {}
+    }
+}
+
 fn pre_commit(file: &Utf8PathBuf, text: &str, refs: &mut Vec<BinaryRef>) {
     let mut current: Option<(String, u32)> = None;
     let mut flush = |current: &mut Option<(String, u32)>, pin: Option<Pin>| {
@@ -420,6 +496,75 @@ mod tests {
             command_words("            args+=(--baseline \"$baseline\")"),
             Vec::<&str>::new()
         );
+    }
+
+    #[test]
+    fn an_agent_config_runs_its_commands() {
+        let patterns = Patterns::new("grahambrooks");
+        let mcp = r#"{
+  "mcpServers": {
+    "forge": { "type": "stdio", "command": "bx", "args": ["grahambrooks/forge@v2026.11.3", "--", "mcp"] },
+    "tropism": { "command": "bx", "args": ["grahambrooks/tropism@v2026.11.24#tropism-mcp", "--"] },
+    "myspec": { "type": "stdio", "command": "myspec", "args": ["mcp"] }
+  }
+}"#;
+        let (found, commands) = scan(
+            &Utf8PathBuf::from("plugins/architecture/.mcp.json"),
+            mcp,
+            FileRole::AgentConfig,
+            &patterns,
+        );
+        let found: Vec<_> = found
+            .into_iter()
+            .map(|r| (r.target, r.pin.map(|p| p.value)))
+            .collect();
+        assert_eq!(
+            found,
+            vec![
+                (Target::Repo("forge".into()), Some("v2026.11.3".into())),
+                (Target::Repo("tropism".into()), Some("v2026.11.24".into())),
+            ]
+        );
+        let mut words: Vec<_> = commands
+            .iter()
+            .flat_map(|c| command_words(&c.text))
+            .collect();
+        words.sort_unstable();
+        assert_eq!(words, vec!["bx", "bx", "myspec"]);
+        let myspec = commands.iter().find(|c| c.text == "myspec").unwrap();
+        assert_eq!(myspec.line, 5);
+
+        // A hook runs a script from the plugin, which is not an installed binary.
+        let hooks = r#"{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"${CLAUDE_PLUGIN_ROOT}/hooks/check-bx.sh"}]}]}}"#;
+        let (found, commands) = scan(
+            &Utf8PathBuf::from("plugins/architecture/hooks/hooks.json"),
+            hooks,
+            FileRole::AgentConfig,
+            &patterns,
+        );
+        assert!(found.is_empty());
+        assert!(command_words(&commands[0].text).is_empty());
+    }
+
+    #[test]
+    fn a_formula_downloads_a_release_and_runs_nothing() {
+        let patterns = Patterns::new("grahambrooks");
+        let text = "class Genie < Formula\n  homepage \"https://github.com/grahambrooks/genie\"\n  url \"https://github.com/grahambrooks/genie/releases/download/0.2.0/genie-x86_64-apple-darwin.tar.xz\"\n  def install\n    bin.install \"genie\"\n  end\nend\n";
+        let (found, commands) = scan(
+            &Utf8PathBuf::from("Formula/genie.rb"),
+            text,
+            FileRole::Formula,
+            &patterns,
+        );
+        let found: Vec<_> = found
+            .into_iter()
+            .map(|r| (r.target, r.pin.map(|p| p.value)))
+            .collect();
+        assert_eq!(
+            found,
+            vec![(Target::Repo("genie".into()), Some("0.2.0".into()))]
+        );
+        assert!(commands.is_empty());
     }
 
     #[test]

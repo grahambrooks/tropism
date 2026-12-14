@@ -187,6 +187,27 @@ fn role_of(rel: &Utf8Path) -> Option<Role> {
             Role::Binary(FileRole::PreCommit)
         }
         "Brewfile" if depth == 1 => Role::Binary(FileRole::Brewfile),
+        // An agent's tools, wherever a plugin keeps them; a test corpus's copy
+        // configures nothing.
+        ".mcp.json" if ships_binaries(rel) => Role::Binary(FileRole::AgentConfig),
+        "plugin.json" | "hooks.json"
+            if ships_binaries(rel)
+                && rel
+                    .parent()
+                    .and_then(Utf8Path::file_name)
+                    .is_some_and(|dir| {
+                        (name == "plugin.json" && dir == ".claude-plugin")
+                            || (name == "hooks.json" && dir == "hooks")
+                    }) =>
+        {
+            Role::Binary(FileRole::AgentConfig)
+        }
+        _ if name.ends_with(".rb")
+            && depth == 2
+            && rel.parent().is_some_and(|dir| dir == "Formula") =>
+        {
+            Role::Binary(FileRole::Formula)
+        }
         "Makefile" | "makefile" | "GNUmakefile" | "justfile" | "Justfile" if depth <= 2 => {
             Role::Binary(FileRole::Commands)
         }
@@ -405,5 +426,17 @@ mod tests {
         );
         assert_eq!(role("release.mk"), Some(Role::Binary(FileRole::Commands)));
         assert_eq!(role("src/main.rs"), None);
+        let agent = Some(Role::Binary(FileRole::AgentConfig));
+        assert_eq!(role(".mcp.json"), agent);
+        assert_eq!(role("plugins/architecture/.mcp.json"), agent);
+        assert_eq!(role("plugins/x/.claude-plugin/plugin.json"), agent);
+        assert_eq!(role("plugins/x/hooks/hooks.json"), agent);
+        assert_eq!(role("tests/corpus/.mcp.json"), None);
+        assert_eq!(role("src/hooks.json"), None);
+        assert_eq!(
+            role("Formula/genie.rb"),
+            Some(Role::Binary(FileRole::Formula))
+        );
+        assert_eq!(role("lib/genie.rb"), None);
     }
 }
